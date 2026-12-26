@@ -72,3 +72,18 @@
     overflow: hidden;
     text-overflow: ellipsis;
 }
+
+.format-rpg-palette-canvas {
+    max-width: 100%;
+    height: auto;
+    image-rendering: pixelated;
+    cursor: crosshair;
+    background-color: #2b303a;
+    border-radius: 0.25rem;
+}
+
+.format-rpg-activity-list {
+    max-height: 14rem;
+    overflow-y: auto;
+}
+

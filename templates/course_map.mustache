@@ -68,6 +68,12 @@
                 </div>
             {{/hasprogress}}
 
+            {{#caneditmap}}
+                <a href="{{editmapurl}}" class="btn btn-outline-primary btn-sm">
+                    {{#str}} editmapbtn, format_rpg {{/str}}
+                </a>
+            {{/caneditmap}}
+
             <a href="{{toggleurl}}" class="btn btn-outline-secondary btn-sm">
                 {{togglelabel}}
             </a>

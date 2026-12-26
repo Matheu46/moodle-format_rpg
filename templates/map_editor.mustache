@@ -1,0 +1,220 @@
+{{!
+    This file is part of Moodle - http://moodle.org/
+
+    Moodle is free software: you can redistribute it and/or modify
+    it under the terms of the GNU General Public License as published by
+    the Free Software Foundation, either version 3 of the License, or
+    (at your option) any later version.
+
+    Moodle is distributed in the hope that it will be useful,
+    but WITHOUT ANY WARRANTY; without even the implied warranty of
+    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+    GNU General Public License for more details.
+
+    You should have received a copy of the GNU General Public License
+    along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
+}}
+{{!
+    @template format_rpg/map_editor
+
+    Visual tilemap and entity editor for teachers using format_rpg.
+
+    Example context (json):
+    {
+        "courseid": 2,
+        "backurl": "https://example.com/course/view.php?id=2",
+        "hassections": true,
+        "initialsection": 1,
+        "sections": [{"num": 1, "name": "Area 1"}],
+        "mapdatajson": "{}"
+    }
+}}
+<div id="format-rpg-editor-{{uniqid}}"
+     class="format-rpg-editor"
+     data-courseid="{{courseid}}"
+     data-initial-section="{{initialsection}}">
+
+    <div class="card border-0 shadow-sm mb-3">
+        <div class="card-header d-flex flex-wrap align-items-center justify-content-between gap-2">
+            <div class="d-flex align-items-center gap-2 flex-wrap">
+                <a href="{{backurl}}" class="btn btn-outline-secondary btn-sm">
+                    &larr; {{#str}} backtocourse, format_rpg {{/str}}
+                </a>
+                <h2 class="h5 mb-0 ms-1">{{#str}} editmaptitle, format_rpg {{/str}}</h2>
+                {{#hassections}}
+                    <select class="form-select form-select-sm format-rpg-area-select ms-2"
+                            data-action="editor-select-section"
+                            aria-label="{{#str}} selectarea, format_rpg {{/str}}">
+                        {{#sections}}
+                            <option value="{{num}}">{{name}}</option>
+                        {{/sections}}
+                    </select>
+                {{/hassections}}
+            </div>
+
+            {{#hassections}}
+                <div class="d-flex align-items-center gap-2 flex-wrap">
+                    <div class="btn-group btn-group-sm" role="group">
+                        <button type="button" class="btn btn-outline-secondary" data-action="editor-undo"
+                                title="{{#str}} editorundo, format_rpg {{/str}} (Ctrl+Z)" disabled>
+                            &#8630; {{#str}} editorundo, format_rpg {{/str}}
+                        </button>
+                        <button type="button" class="btn btn-outline-secondary" data-action="editor-redo"
+                                title="{{#str}} editorredo, format_rpg {{/str}} (Ctrl+Y)" disabled>
+                            &#8631; {{#str}} editorredo, format_rpg {{/str}}
+                        </button>
+                    </div>
+                    <button type="button" class="btn btn-outline-danger btn-sm" data-action="editor-reset">
+                        {{#str}} editorreset, format_rpg {{/str}}
+                    </button>
+                    <button type="button" class="btn btn-primary btn-sm" data-action="editor-save">
+                        {{#str}} editorsave, format_rpg {{/str}}
+                    </button>
+                </div>
+            {{/hassections}}
+        </div>
+
+        {{#hassections}}
+            <div class="card-body p-3">
+                <div class="row g-3 align-items-start">
+                    {{! Main canvas column }}
+                    <div class="col-12 col-xl-8">
+                        <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-2">
+                            <div class="btn-group btn-group-sm" role="group" aria-label="{{#str}} editorlayers, format_rpg {{/str}}">
+                                <button type="button" class="btn btn-primary active" data-layer="ground">
+                                    {{#str}} layer_ground, format_rpg {{/str}}
+                                </button>
+                                <button type="button" class="btn btn-outline-primary" data-layer="decor">
+                                    {{#str}} layer_decor, format_rpg {{/str}}
+                                </button>
+                                <button type="button" class="btn btn-outline-primary" data-layer="solid">
+                                    {{#str}} layer_solid, format_rpg {{/str}}
+                                </button>
+                                <button type="button" class="btn btn-outline-primary" data-layer="entities">
+                                    {{#str}} layer_entities, format_rpg {{/str}}
+                                </button>
+                            </div>
+
+                            <div class="d-flex align-items-center gap-2 flex-wrap">
+                                <div class="btn-group btn-group-sm" role="group" data-region="paint-tools">
+                                    <button type="button" class="btn btn-secondary active" data-tool="paint">
+                                        {{#str}} tool_paint, format_rpg {{/str}}
+                                    </button>
+                                    <button type="button" class="btn btn-outline-secondary" data-tool="erase">
+                                        {{#str}} tool_erase, format_rpg {{/str}}
+                                    </button>
+                                    <button type="button" class="btn btn-outline-secondary" data-tool="fill">
+                                        {{#str}} tool_fill, format_rpg {{/str}}
+                                    </button>
+                                </div>
+
+                                <div class="form-check form-switch mb-0 small">
+                                    <input class="form-check-input" type="checkbox" id="rpg-grid-{{uniqid}}"
+                                           data-action="toggle-grid" checked>
+                                    <label class="form-check-label" for="rpg-grid-{{uniqid}}">
+                                        {{#str}} togglegrid, format_rpg {{/str}}
+                                    </label>
+                                </div>
+                                <div class="form-check form-switch mb-0 small">
+                                    <input class="form-check-input" type="checkbox" id="rpg-solid-{{uniqid}}"
+                                           data-action="toggle-solid" checked>
+                                    <label class="form-check-label" for="rpg-solid-{{uniqid}}">
+                                        {{#str}} togglesolid, format_rpg {{/str}}
+                                    </label>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="format-rpg-stage rounded overflow-hidden border">
+                            <canvas class="format-rpg-canvas w-100 d-block"
+                                    data-region="editor-canvas"></canvas>
+                        </div>
+
+                        <p class="small text-body-secondary mt-2 mb-0">
+                            {{#str}} editorhelp, format_rpg {{/str}}
+                        </p>
+                    </div>
+
+                    {{! Right sidebar: Tileset Palette & Moodle Elements }}
+                    <div class="col-12 col-xl-4">
+                        <div class="card border bg-body-tertiary" data-region="palette-panel">
+                            <div class="card-header py-2 d-flex align-items-center justify-content-between gap-2">
+                                <span class="fw-semibold small">{{#str}} tilesetpalette, format_rpg {{/str}}</span>
+                                <div class="btn-group btn-group-sm" role="group">
+                                    <button type="button" class="btn btn-secondary active" data-sheet="town">
+                                        {{#str}} sheet_town, format_rpg {{/str}}
+                                    </button>
+                                    <button type="button" class="btn btn-outline-secondary" data-sheet="dungeon">
+                                        {{#str}} sheet_dungeon, format_rpg {{/str}}
+                                    </button>
+                                </div>
+                            </div>
+                            <div class="card-body p-2 text-center">
+                                <canvas class="format-rpg-palette-canvas"
+                                        data-region="palette-canvas"></canvas>
+                                <div class="small text-body-secondary mt-1" data-region="selected-tile-info"></div>
+                            </div>
+                        </div>
+
+                        <div class="card border bg-body-tertiary d-none" data-region="entities-panel">
+                            <div class="card-header py-2">
+                                <span class="fw-semibold small">{{#str}} layer_entities, format_rpg {{/str}}</span>
+                            </div>
+                            <div class="card-body p-2">
+                                <p class="small text-body-secondary mb-2">
+                                    {{#str}} entitieshelp, format_rpg {{/str}}
+                                </p>
+
+                                <div class="d-grid gap-1 mb-3">
+                                    <button type="button" class="btn btn-outline-dark btn-sm text-start"
+                                            data-entity-pick="spawn">
+                                        &#9733; {{#str}} entity_spawn, format_rpg {{/str}}
+                                    </button>
+                                    <button type="button" class="btn btn-outline-info btn-sm text-start"
+                                            data-entity-pick="portal_prev">
+                                        &larr; {{#str}} entity_portal_prev, format_rpg {{/str}}
+                                    </button>
+                                    <button type="button" class="btn btn-outline-info btn-sm text-start"
+                                            data-entity-pick="portal_next">
+                                        &rarr; {{#str}} entity_portal_next, format_rpg {{/str}}
+                                    </button>
+                                </div>
+
+                                <div class="fw-semibold small mb-1">{{#str}} sectionactivities, format_rpg {{/str}}</div>
+                                <div class="list-group list-group-flush small format-rpg-activity-list"
+                                     data-region="editor-activity-list"></div>
+
+                                <div class="mt-3 pt-2 border-top d-none" data-region="sprite-picker-box">
+                                    <div class="fw-semibold small mb-1" data-region="sprite-picker-label"></div>
+                                    <p class="small text-body-secondary mb-1">
+                                        {{#str}} pickspritehelp, format_rpg {{/str}}
+                                    </p>
+                                    <div class="text-center">
+                                        <canvas class="format-rpg-palette-canvas"
+                                                data-region="sprite-palette-canvas"></canvas>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <script type="application/json" data-region="editor-map-data">{{{mapdatajson}}}</script>
+        {{/hassections}}
+
+        {{^hassections}}
+            <div class="card-body text-center py-5 text-body-secondary">
+                <p class="mb-0">{{#str}} emptycourse, format_rpg {{/str}}</p>
+            </div>
+        {{/hassections}}
+    </div>
+</div>
+
+{{#hassections}}
+{{#js}}
+require(['format_rpg/editor'], function(Editor) {
+    Editor.init('format-rpg-editor-{{uniqid}}');
+});
+{{/js}}
+{{/hassections}}

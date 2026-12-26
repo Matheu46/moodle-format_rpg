@@ -55,13 +55,23 @@ class course_map implements renderable, templatable {
      * @return stdClass
      */
     public function export_for_template(renderer_base $output): stdClass {
-        global $USER;
+        global $DB, $USER;
 
         $course = $this->format->get_course();
         $modinfo = get_fast_modinfo($course);
         $completion = new completion_info($course);
         $completionenabled = $completion->is_enabled();
         $coursecontext = context_course::instance($course->id);
+
+        // Load any custom teacher-designed maps for this course keyed by sectionid.
+        $custommaps = [];
+        $maprecords = $DB->get_records('format_rpg_maps', ['courseid' => $course->id]);
+        foreach ($maprecords as $rec) {
+            $decoded = json_decode($rec->mapjson, true);
+            if (is_array($decoded)) {
+                $custommaps[(int)$rec->sectionid] = $decoded;
+            }
+        }
 
         $sectionsdata = [];
         $totaltracked = 0;
@@ -168,6 +178,7 @@ class course_map implements renderable, templatable {
                 'availableinfo' => $secavailableinfo,
                 'iscurrent' => ((int)$course->marker === (int)$sectionnum),
                 'activities' => $activities,
+                'custommap' => $custommaps[(int)$sectioninfo->id] ?? null,
             ];
         }
 

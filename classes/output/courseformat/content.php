@@ -86,6 +86,7 @@ class content extends content_base {
         }
 
         $course = $this->format->get_course();
+        $coursecontext = \context_course::instance($course->id);
         $isrpg = $this->is_rpg_mode();
 
         $toggleparams = [
@@ -95,11 +96,16 @@ class content extends content_base {
         ];
         $toggleurl = new moodle_url('/course/format/rpg/toggle.php', $toggleparams);
 
+        $caneditmap = has_capability('moodle/course:update', $coursecontext);
+        $editmapurl = new moodle_url('/course/format/rpg/mapeditor.php', ['id' => $course->id]);
+
         $data->isrpgmode = $isrpg;
         $data->toggleurl = $toggleurl->out(false);
         $data->togglelabel = $isrpg
             ? get_string('switchtolist', 'format_rpg')
             : get_string('switchtorpg', 'format_rpg');
+        $data->caneditmap = $caneditmap;
+        $data->editmapurl = $editmapurl->out(false);
 
         if ($isrpg) {
             if (empty($data->initialsection) && !empty($data->sections)) {

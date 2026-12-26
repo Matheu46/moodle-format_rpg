@@ -49,7 +49,12 @@
 {{/isrpgmode}}
 
 {{^isrpgmode}}
-    <div class="format-rpg-list-toolbar d-flex justify-content-end mb-3">
+    <div class="format-rpg-list-toolbar d-flex justify-content-end gap-2 mb-3">
+        {{#caneditmap}}
+            <a href="{{editmapurl}}" class="btn btn-outline-secondary btn-sm">
+                {{#str}} editmapbtn, format_rpg {{/str}}
+            </a>
+        {{/caneditmap}}
         <a href="{{toggleurl}}" class="btn btn-outline-primary btn-sm">
             {{#pix}} t/viewdetails, core {{/pix}}
             {{togglelabel}}

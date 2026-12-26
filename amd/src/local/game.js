@@ -63,6 +63,7 @@ export default class RpgGame {
         this.nearbyEntity = null;
         this.lastPrompt = null;
         this.portalCooldownUntil = 0;
+        this.transitionAlpha = 0;
         this.lastFrameTime = 0;
         this.rafId = null;
 
@@ -98,6 +99,7 @@ export default class RpgGame {
         this.pendingInteract = null;
         this.hoveredEntity = null;
         this.nearbyEntity = null;
+        this.transitionAlpha = 1;
         this.portalCooldownUntil = performance.now() + PORTAL_COOLDOWN_MS;
 
         if (this.onSectionChange) {
@@ -296,6 +298,7 @@ export default class RpgGame {
                 nearbyEntity: this.nearbyEntity,
                 targetTile: this.targetTile,
                 strings: this.strings,
+                transitionAlpha: this.transitionAlpha,
             }, now);
             this.rafId = window.requestAnimationFrame(tick);
         };
@@ -309,7 +312,17 @@ export default class RpgGame {
      * @param {number} now Current timestamp in ms.
      */
     update(dt, now) {
+        if (this.transitionAlpha > 0) {
+            this.transitionAlpha = Math.max(0, this.transitionAlpha - (dt * 4.5));
+        }
+
         if (!this.map.section.available) {
+            if (this.lastPrompt !== null) {
+                this.lastPrompt = null;
+                if (this.onPromptChange) {
+                    this.onPromptChange(null);
+                }
+            }
             return;
         }
 
@@ -395,7 +408,12 @@ export default class RpgGame {
         });
         this.nearbyEntity = closest;
 
-        const promptText = closest ? `${closest.activity.name} [E]` : null;
+        let promptText = null;
+        if (closest) {
+            promptText = `${closest.activity.name} [E]`;
+        } else if (this.map.entities.length === 0) {
+            promptText = this.strings.nosectionactivities;
+        }
         if (promptText !== this.lastPrompt) {
             this.lastPrompt = promptText;
             if (this.onPromptChange) {

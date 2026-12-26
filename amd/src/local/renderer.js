@@ -127,6 +127,34 @@ const drawStatusBadge = (ctx, status, cx, cy) => {
 };
 
 /**
+ * Draw lightweight deterministic ambient particles (fireflies in town, dust/embers in dungeon).
+ *
+ * @param {CanvasRenderingContext2D} ctx Canvas context.
+ * @param {string} biome Current biome ('town'|'dungeon').
+ * @param {number} width Canvas width.
+ * @param {number} height Canvas height.
+ * @param {number} now Timestamp in ms.
+ */
+const drawAmbientParticles = (ctx, biome, width, height, now) => {
+    const count = 14;
+    ctx.save();
+    for (let i = 0; i < count; i++) {
+        const seed = i * 97.31;
+        const t = now / 1000;
+        const x = ((seed * 13.7 + t * (8 + (i % 5) * 3)) % width + width) % width;
+        const baseY = ((seed * 7.3) % (height - 80)) + 40;
+        const y = baseY + Math.sin((t * 1.4) + i) * 14;
+        const alpha = 0.25 + (0.35 * (0.5 + 0.5 * Math.sin((t * 2.2) + i * 1.7)));
+
+        ctx.fillStyle = biome === 'dungeon'
+            ? `rgba(251, 191, 36, ${alpha.toFixed(2)})`
+            : `rgba(254, 249, 195, ${alpha.toFixed(2)})`;
+        ctx.fillRect(Math.round(x), Math.round(y), 4, 4);
+    }
+    ctx.restore();
+};
+
+/**
  * Render the full RPG scene for the current frame.
  *
  * @param {CanvasRenderingContext2D} ctx Canvas context.
@@ -135,7 +163,7 @@ const drawStatusBadge = (ctx, status, cx, cy) => {
  * @param {number} now Timestamp in ms.
  */
 export const renderScene = (ctx, sheets, state, now) => {
-    const {map, player, hoveredEntity, nearbyEntity, targetTile, strings} = state;
+    const {map, player, hoveredEntity, nearbyEntity, targetTile, strings, transitionAlpha} = state;
     const width = map.cols * TILE_SIZE;
     const height = map.rows * TILE_SIZE;
 
@@ -217,7 +245,15 @@ export const renderScene = (ctx, sheets, state, now) => {
             ctx.restore();
         }
 
-        drawTile(ctx, sheets, entity.sprite, px, py);
+        // Face towards player when nearby.
+        const entityCenterX = px + (TILE_SIZE / 2);
+        const playerCenterX = player.px + (TILE_SIZE / 2);
+        const entityCenterY = (entity.y * TILE_SIZE) + (TILE_SIZE / 2);
+        const playerCenterY = player.py + (TILE_SIZE / 2);
+        const nearDist = Math.hypot(playerCenterX - entityCenterX, playerCenterY - entityCenterY);
+        const faceLeft = nearDist < (TILE_SIZE * 3) && playerCenterX < entityCenterX;
+
+        drawTile(ctx, sheets, entity.sprite, px, py, faceLeft);
         drawStatusBadge(ctx, entity.activity.status, px + TILE_SIZE - 8, (entity.y * TILE_SIZE) + 8);
     });
 
@@ -235,6 +271,21 @@ export const renderScene = (ctx, sheets, state, now) => {
 
     drawTile(ctx, sheets, TILES.HERO, playerPx, playerPy, player.facing === 'left');
 
+    // 5b. Ambient atmosphere (particles + subtle dungeon vignette).
+    drawAmbientParticles(ctx, map.section.biome, width, height, now);
+    if (map.section.biome === 'dungeon') {
+        ctx.save();
+        const grad = ctx.createRadialGradient(
+            width / 2, height / 2, height * 0.35,
+            width / 2, height / 2, width * 0.65
+        );
+        grad.addColorStop(0, 'rgba(0, 0, 0, 0)');
+        grad.addColorStop(1, 'rgba(10, 12, 20, 0.35)');
+        ctx.fillStyle = grad;
+        ctx.fillRect(0, 0, width, height);
+        ctx.restore();
+    }
+
     // 6. Floating label for hovered or nearby activity.
     const focusEntity = hoveredEntity || nearbyEntity;
     if (focusEntity) {
@@ -247,7 +298,7 @@ export const renderScene = (ctx, sheets, state, now) => {
         );
     }
 
-    // 7. Empty section hint or locked section overlay.
+    // 7. Locked section overlay.
     if (!map.section.available) {
         ctx.save();
         ctx.fillStyle = 'rgba(15, 23, 42, 0.72)';
@@ -259,7 +310,13 @@ export const renderScene = (ctx, sheets, state, now) => {
         const msg = map.section.availableinfo || strings.sectionlocked;
         ctx.fillText(msg, width / 2, height / 2);
         ctx.restore();
-    } else if (map.entities.length === 0) {
-        drawLabel(ctx, strings.nosectionactivities, width / 2, height - 24, width);
+    }
+
+    // 8. Smooth fade-in transition between areas.
+    if (transitionAlpha > 0.01) {
+        ctx.save();
+        ctx.fillStyle = `rgba(15, 23, 42, ${transitionAlpha.toFixed(2)})`;
+        ctx.fillRect(0, 0, width, height);
+        ctx.restore();
     }
 };
