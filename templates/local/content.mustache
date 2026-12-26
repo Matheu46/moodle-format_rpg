@@ -1,0 +1,59 @@
+{{!
+    This file is part of Moodle - http://moodle.org/
+
+    Moodle is free software: you can redistribute it and/or modify
+    it under the terms of the GNU General Public License as published by
+    the Free Software Foundation, either version 3 of the License, or
+    (at your option) any later version.
+
+    Moodle is distributed in the hope that it will be useful,
+    but WITHOUT ANY WARRANTY; without even the implied warranty of
+    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+    GNU General Public License for more details.
+
+    You should have received a copy of the GNU General Public License
+    along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
+}}
+{{!
+    @template format_rpg/local/content
+
+    Main course content wrapper for format_rpg in view mode.
+    In RPG mode, renders Section 0 as a fixed strip above the interactive RPG map.
+    In List mode, renders the standard core_courseformat content with a toggle button.
+
+    Example context (json):
+    {
+        "isrpgmode": true,
+        "toggleurl": "https://example.com/course/view.php?id=2&rpgview=list&sesskey=abc",
+        "togglelabel": "List view",
+        "coursemap": {
+            "hassections": false,
+            "mapdatajson": "{}"
+        }
+    }
+}}
+{{#isrpgmode}}
+    <div id="course-format-rpg-root-{{uniqid}}" class="format-rpg-wrapper">
+        {{#initialsection}}
+            <div class="format-rpg-section0-strip mb-3">
+                <ul class="topics list-unstyled m-0">
+                    {{> core_courseformat/local/content/section }}
+                </ul>
+            </div>
+        {{/initialsection}}
+
+        {{#coursemap}}
+            {{> format_rpg/course_map }}
+        {{/coursemap}}
+    </div>
+{{/isrpgmode}}
+
+{{^isrpgmode}}
+    <div class="format-rpg-list-toolbar d-flex justify-content-end mb-3">
+        <a href="{{toggleurl}}" class="btn btn-outline-primary btn-sm">
+            {{#pix}} t/viewdetails, core {{/pix}}
+            {{togglelabel}}
+        </a>
+    </div>
+    {{> core_courseformat/local/content }}
+{{/isrpgmode}}

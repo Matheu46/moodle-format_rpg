@@ -1,0 +1,116 @@
+{{!
+    This file is part of Moodle - http://moodle.org/
+
+    Moodle is free software: you can redistribute it and/or modify
+    it under the terms of the GNU General Public License as published by
+    the Free Software Foundation, either version 3 of the License, or
+    (at your option) any later version.
+
+    Moodle is distributed in the hope that it will be useful,
+    but WITHOUT ANY WARRANTY; without even the implied warranty of
+    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+    GNU General Public License for more details.
+
+    You should have received a copy of the GNU General Public License
+    along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
+}}
+{{!
+    @template format_rpg/course_map
+
+    Interactive RPG Canvas 2D map container and HUD for format_rpg.
+
+    Example context (json):
+    {
+        "hassections": true,
+        "hasprogress": true,
+        "progresscompleted": 2,
+        "progresstracked": 5,
+        "progresspercent": 40,
+        "toggleurl": "#",
+        "togglelabel": "List view",
+        "sections": [
+            {"num": 1, "name": "Area 1"}
+        ],
+        "mapdatajson": "{}"
+    }
+}}
+<div id="format-rpg-app-{{uniqid}}"
+     class="format-rpg-app card border-0 shadow-sm"
+     data-region="format-rpg-app">
+
+    <div class="format-rpg-hud card-header d-flex flex-wrap align-items-center justify-content-between gap-2">
+        <div class="d-flex align-items-center gap-2 flex-wrap">
+            <span class="format-rpg-area-badge badge text-bg-dark fs-6" data-region="area-title"></span>
+            {{#hassections}}
+                <label for="format-rpg-area-select-{{uniqid}}" class="visually-hidden">
+                    {{#str}} selectarea, format_rpg {{/str}}
+                </label>
+                <select id="format-rpg-area-select-{{uniqid}}"
+                        class="form-select form-select-sm format-rpg-area-select"
+                        data-action="select-area"
+                        aria-label="{{#str}} selectarea, format_rpg {{/str}}">
+                    {{#sections}}
+                        <option value="{{num}}">{{name}}</option>
+                    {{/sections}}
+                </select>
+            {{/hassections}}
+        </div>
+
+        <div class="d-flex align-items-center gap-3 flex-wrap">
+            {{#hasprogress}}
+                <div class="format-rpg-progress d-flex align-items-center gap-2"
+                     title="{{progresscompleted}} / {{progresstracked}}">
+                    <div class="progress format-rpg-progressbar" role="progressbar"
+                         aria-valuenow="{{progresspercent}}" aria-valuemin="0" aria-valuemax="100">
+                        <div class="progress-bar bg-success" style="width: {{progresspercent}}%;"></div>
+                    </div>
+                    <small class="text-body-secondary fw-semibold">{{progresscompleted}}/{{progresstracked}}</small>
+                </div>
+            {{/hasprogress}}
+
+            <a href="{{toggleurl}}" class="btn btn-outline-secondary btn-sm">
+                {{togglelabel}}
+            </a>
+        </div>
+    </div>
+
+    {{#hassections}}
+        <div class="format-rpg-stage position-relative" data-region="stage">
+            <canvas id="format-rpg-canvas-{{uniqid}}"
+                    class="format-rpg-canvas w-100 d-block"
+                    data-region="canvas"
+                    tabindex="0"
+                    aria-label="{{#str}} canvaslabel, format_rpg {{/str}}"></canvas>
+
+            <div class="format-rpg-prompt d-none" data-region="interact-prompt" aria-live="polite"></div>
+        </div>
+
+        <div class="card-footer format-rpg-footer d-flex flex-wrap align-items-center justify-content-between gap-2 small text-body-secondary">
+            <span>{{#str}} controlshelp, format_rpg {{/str}}</span>
+            <div class="d-flex align-items-center gap-2">
+                <button type="button" class="btn btn-outline-secondary btn-sm" data-action="prev-area">
+                    &larr; {{#str}} previousarea, format_rpg {{/str}}
+                </button>
+                <button type="button" class="btn btn-outline-secondary btn-sm" data-action="next-area">
+                    {{#str}} nextarea, format_rpg {{/str}} &rarr;
+                </button>
+            </div>
+        </div>
+
+        <script type="application/json" data-region="map-data">{{{mapdatajson}}}</script>
+    {{/hassections}}
+
+    {{^hassections}}
+        <div class="card-body text-center py-5 text-body-secondary">
+            <p class="mb-0">{{#str}} emptycourse, format_rpg {{/str}}</p>
+        </div>
+    {{/hassections}}
+</div>
+
+{{#hassections}}
+{{#js}}
+require(['format_rpg/main'], function(Main) {
+    Main.init('format-rpg-app-{{uniqid}}');
+});
+{{/js}}
+{{/hassections}}
