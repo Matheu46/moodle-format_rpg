@@ -45,4 +45,17 @@ $functions = [
         'ajax' => true,
         'capabilities' => 'mod/page:view',
     ],
+    'format_rpg_get_choice' => [
+        'classname' => 'format_rpg\external\get_choice',
+        'description' => 'Fetch a mod_choice activity for native RPG dialogue rendering.',
+        'type' => 'write',
+        'ajax' => true,
+    ],
+    'format_rpg_submit_choice' => [
+        'classname' => 'format_rpg\external\submit_choice',
+        'description' => 'Submit a response to a mod_choice activity directly from the RPG UI.',
+        'type' => 'write',
+        'ajax' => true,
+        'capabilities' => 'mod/choice:choose',
+    ],
 ];

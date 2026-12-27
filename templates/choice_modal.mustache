@@ -1,0 +1,132 @@
+{{!
+    This file is part of Moodle - http://moodle.org/
+
+    Moodle is free software: you can redistribute it and/or modify
+    it under the terms of the GNU General Public License as published by
+    the Free Software Foundation, either version 3 of the License, or
+    (at your option) any later version.
+
+    Moodle is distributed in the hope that it will be useful,
+    but WITHOUT ANY WARRANTY; without even the implied warranty of
+    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+    GNU General Public License for more details.
+
+    You should have received a copy of the GNU General Public License
+    along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
+}}
+{{!
+    @template format_rpg/choice_modal
+
+    In-game retro RPG dialogue box for mod_choice activities rendered inside the map stage.
+
+    Example context (json):
+    {
+        "cmid": 10,
+        "title": "Choose your guild",
+        "introhtml": "<p>Which guild will you join?</p>",
+        "url": "https://example.com/mod/choice/view.php?id=10",
+        "choiceopen": true,
+        "cananswer": true,
+        "allowmultiple": false,
+        "allowupdate": true,
+        "hasanswered": false,
+        "showresults": true,
+        "warning": "",
+        "options": [
+            {
+                "id": 1,
+                "text": "Guild of Mages",
+                "checked": false,
+                "disabled": false,
+                "count": 3,
+                "maxanswers": 10,
+                "showlimit": false,
+                "percent": 60
+            }
+        ]
+    }
+}}
+<div class="format-rpg-dialogue-panel" data-region="rpg-choice-root">
+    <div class="format-rpg-dialogue-header">
+        <div class="d-flex align-items-center gap-2 min-w-0">
+            <span class="format-rpg-speaker-name text-truncate">{{title}}</span>
+            {{#hasanswered}}
+                <span class="badge text-bg-success">{{#str}} choiceanswered, format_rpg {{/str}}</span>
+            {{/hasanswered}}
+        </div>
+        <div class="d-flex align-items-center gap-1 flex-shrink-0">
+            <a href="{{url}}" target="_blank" rel="noopener noreferrer"
+               class="format-rpg-icon-btn" title="{{#str}} openinnewtab, format_rpg {{/str}}"
+               aria-label="{{#str}} openinnewtab, format_rpg {{/str}}">&#8599;</a>
+            <button type="button" class="format-rpg-icon-btn" data-action="close-overlay"
+                    title="ESC" aria-label="Close">&times;</button>
+        </div>
+    </div>
+
+    <div class="format-rpg-dialogue-body">
+        <div class="format-rpg-portrait-frame flex-shrink-0">
+            <canvas class="format-rpg-portrait" width="48" height="48" data-region="npc-portrait"></canvas>
+        </div>
+
+        <div class="flex-grow-1 min-w-0">
+            {{#introhtml}}
+                <div class="format-rpg-dialogue-text mb-2">
+                    {{{introhtml}}}
+                </div>
+            {{/introhtml}}
+
+            {{#warning}}
+                <div class="format-rpg-dialogue-warning mb-2">{{warning}}</div>
+            {{/warning}}
+
+            <form data-region="rpg-choice-form">
+                <div class="format-rpg-dialogue-options">
+                    {{#options}}
+                        <label class="format-rpg-rpg-option {{#checked}}is-selected{{/checked}} {{#disabled}}is-disabled{{/disabled}}">
+                            <div class="d-flex align-items-center justify-content-between gap-2">
+                                <div class="d-flex align-items-center gap-2 min-w-0">
+                                    <span class="format-rpg-cursor" aria-hidden="true">&#9656;</span>
+                                    <input type="{{#allowmultiple}}checkbox{{/allowmultiple}}{{^allowmultiple}}radio{{/allowmultiple}}"
+                                           name="rpgchoiceopt"
+                                           value="{{id}}"
+                                           class="visually-hidden"
+                                           {{#checked}}checked{{/checked}}
+                                           {{#disabled}}disabled{{/disabled}}>
+                                    <span class="text-truncate">{{text}}</span>
+                                </div>
+
+                                <div class="d-flex align-items-center gap-2 small flex-shrink-0 opacity-75">
+                                    {{#showlimit}}
+                                        <span>({{count}}/{{maxanswers}})</span>
+                                    {{/showlimit}}
+                                    {{#showresults}}
+                                        <span class="fw-bold">{{percent}}%</span>
+                                    {{/showresults}}
+                                </div>
+                            </div>
+
+                            {{#showresults}}
+                                <div class="format-rpg-rpg-bar mt-1">
+                                    <div class="format-rpg-rpg-bar-fill" style="width: {{percent}}%;"></div>
+                                </div>
+                            {{/showresults}}
+                        </label>
+                    {{/options}}
+                </div>
+
+                {{#cananswer}}
+                    <div class="d-flex justify-content-end mt-2">
+                        <button type="submit" class="format-rpg-confirm-btn" data-action="submit-choice">
+                            {{#hasanswered}}
+                                {{#str}} choiceupdate, format_rpg {{/str}}
+                            {{/hasanswered}}
+                            {{^hasanswered}}
+                                {{#str}} choicesubmit, format_rpg {{/str}}
+                            {{/hasanswered}}
+                        </button>
+                    </div>
+                {{/cananswer}}
+            </form>
+        </div>
+    </div>
+</div>

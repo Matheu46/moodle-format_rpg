@@ -27,7 +27,9 @@ import ModalEvents from 'core/modal_events';
 import Notification from 'core/notification';
 import {getStrings} from 'core/str';
 import Templates from 'core/templates';
+import {add as addToast} from 'core/toast';
 import RpgGame from 'format_rpg/local/game';
+import {SRC_TILE_SIZE, getActivitySprite} from 'format_rpg/local/sprites';
 
 /**
  * Load an image asynchronously.
@@ -44,7 +46,7 @@ const loadImage = (src) => new Promise((resolve, reject) => {
 
 /**
  * CSS injected into same-origin Moodle iframes to hide outer site chrome
- * (navbar, drawers, breadcrumbs, footer) and show only the activity content.
+ * (navbar, drawers, breadcrumbs, footer) and show only #page-content.
  */
 const EMBED_CLEAN_CSS = `
     nav.navbar,
@@ -107,42 +109,125 @@ const attachIframeCleaner = (iframe) => {
 };
 
 /**
- * Open an in-game viewer modal for an activity:
- * - Native formatted HTML via AJAX for mod_page (triggers official page_view/completion).
- * - Embedded iframe inside an extra-large modal for other interactive Moodle modules.
+ * Draw an activity NPC's pixel-art portrait onto a small canvas inside an in-game overlay.
+ *
+ * @param {HTMLElement} container Overlay element containing [data-region="npc-portrait"].
+ * @param {Object} sheets Loaded spritesheet images ({town, dungeon}).
+ * @param {Object} activity Activity payload.
+ * @param {Object|null} customSprite Optional sprite override from the map editor.
+ */
+const drawNpcPortrait = (container, sheets, activity, customSprite) => {
+    const portraitCanvas = container.querySelector('[data-region="npc-portrait"]');
+    if (!portraitCanvas) {
+        return;
+    }
+    const sprite = customSprite || getActivitySprite(activity.modname, activity.status);
+    const img = sheets[sprite.sheet];
+    if (!img || !img.complete) {
+        return;
+    }
+    const ctx = portraitCanvas.getContext('2d');
+    ctx.imageSmoothingEnabled = false;
+    ctx.clearRect(0, 0, portraitCanvas.width, portraitCanvas.height);
+    ctx.drawImage(
+        img,
+        sprite.col * SRC_TILE_SIZE,
+        sprite.row * SRC_TILE_SIZE,
+        SRC_TILE_SIZE,
+        SRC_TILE_SIZE,
+        0,
+        0,
+        portraitCanvas.width,
+        portraitCanvas.height
+    );
+};
+
+/**
+ * Render and wire the in-game retro RPG dialogue UI for a mod_choice activity.
+ *
+ * @param {HTMLElement} overlay Overlay container inside .format-rpg-stage.
+ * @param {Object} sheets Loaded spritesheets.
+ * @param {Object} activity Activity payload.
+ * @param {Object|null} customSprite Optional sprite override.
+ * @param {Object} choiceData Choice payload returned by format_rpg_get_choice / submit_choice.
+ * @param {Object} strings Localized UI strings.
+ * @param {Function} closeOverlay Callback to close overlay and sync course state.
+ * @returns {Promise<void>}
+ */
+const renderChoiceOverlay = async(overlay, sheets, activity, customSprite, choiceData, strings, closeOverlay) => {
+    const html = await Templates.render('format_rpg/choice_modal', choiceData);
+    overlay.innerHTML = html;
+    overlay.classList.remove('is-centered', 'd-none');
+
+    drawNpcPortrait(overlay, sheets, activity, customSprite);
+
+    const closeBtn = overlay.querySelector('[data-action="close-overlay"]');
+    if (closeBtn) {
+        closeBtn.addEventListener('click', closeOverlay);
+    }
+
+    const form = overlay.querySelector('[data-region="rpg-choice-form"]');
+    if (!form) {
+        return;
+    }
+
+    const updateSelectedStyles = () => {
+        form.querySelectorAll('.format-rpg-rpg-option').forEach((label) => {
+            const input = label.querySelector('input');
+            label.classList.toggle('is-selected', Boolean(input && input.checked));
+        });
+    };
+    form.addEventListener('change', updateSelectedStyles);
+
+    form.addEventListener('submit', (e) => {
+        e.preventDefault();
+        const checked = Array.from(form.querySelectorAll('input[name="rpgchoiceopt"]:checked'))
+            .map((el) => Number(el.value));
+
+        if (checked.length === 0) {
+            addToast(strings.choiceselectone, {type: 'warning'});
+            return;
+        }
+
+        const submitBtn = form.querySelector('[data-action="submit-choice"]');
+        if (submitBtn) {
+            submitBtn.disabled = true;
+        }
+
+        Promise.resolve(Ajax.call([{
+            methodname: 'format_rpg_submit_choice',
+            args: {
+                cmid: Number(choiceData.cmid),
+                optionids: checked,
+            },
+        }])[0]).then((updated) => {
+            addToast(strings.choicesaved, {type: 'success'});
+            return renderChoiceOverlay(overlay, sheets, activity, customSprite, updated, strings, closeOverlay);
+        }).catch((err) => {
+            if (submitBtn) {
+                submitBtn.disabled = false;
+            }
+            Notification.exception(err);
+        });
+    });
+};
+
+/**
+ * Open an in-game iframe viewer modal for complex Moodle modules.
  *
  * @param {Object} activity Activity payload from Moodle.
  * @param {Function} onCloseSync Callback invoked when the viewer modal closes.
  * @param {Function} onModalClosed Callback invoked to resume game input when closed.
  * @returns {Promise<void>}
  */
-const openInGameViewer = async(activity, onCloseSync, onModalClosed) => {
-    let bodyContext;
-    let isNative = false;
-
+const openIframeViewerModal = async(activity, onCloseSync, onModalClosed) => {
     try {
-        if (activity.modname === 'page') {
-            const pageData = await Promise.resolve(Ajax.call([{
-                methodname: 'format_rpg_get_page_content',
-                args: {cmid: Number(activity.id)},
-            }])[0]);
-            isNative = true;
-            bodyContext = {
-                isnative: true,
-                contenthtml: pageData.contenthtml,
-                url: pageData.url || activity.url,
-                title: pageData.title || activity.name,
-            };
-        } else {
-            bodyContext = {
-                isnative: false,
-                contenthtml: '',
-                url: activity.url,
-                title: activity.name,
-            };
-        }
-
-        const body = await Templates.render('format_rpg/activity_frame_modal', bodyContext);
+        const body = await Templates.render('format_rpg/activity_frame_modal', {
+            isnative: false,
+            contenthtml: '',
+            url: activity.url,
+            title: activity.name,
+        });
 
         const modal = await Modal.create({
             title: activity.name,
@@ -152,18 +237,15 @@ const openInGameViewer = async(activity, onCloseSync, onModalClosed) => {
             removeOnClose: true,
         });
 
-        // Upgrade dialog to modal-xl and strip outer Moodle chrome inside the iframe.
-        if (!isNative) {
-            const rootEl = modal.getRoot()[0];
-            const dialog = rootEl.querySelector('.modal-dialog');
-            if (dialog) {
-                dialog.classList.remove('modal-lg');
-                dialog.classList.add('modal-xl');
-            }
-            const iframe = rootEl.querySelector('.format-rpg-iframe');
-            if (iframe) {
-                attachIframeCleaner(iframe);
-            }
+        const rootEl = modal.getRoot()[0];
+        const dialog = rootEl.querySelector('.modal-dialog');
+        if (dialog) {
+            dialog.classList.remove('modal-lg');
+            dialog.classList.add('modal-xl');
+        }
+        const iframe = rootEl.querySelector('.format-rpg-iframe');
+        if (iframe) {
+            attachIframeCleaner(iframe);
         }
 
         modal.getRoot().on(ModalEvents.hidden, () => {
@@ -237,7 +319,7 @@ const openActivityModal = async(activity, strings, openMode, onStateSync, onNewT
             launchBtn.addEventListener('click', () => {
                 launchingViewer = true;
                 modal.getRoot().one(ModalEvents.hidden, () => {
-                    openInGameViewer(activity, onStateSync, () => setGamePaused(false))
+                    openIframeViewerModal(activity, onStateSync, () => setGamePaused(false))
                         .catch(Notification.exception);
                 });
                 modal.hide();
@@ -281,6 +363,7 @@ export const init = (rootId) => {
     const prevBtn = root.querySelector('[data-action="prev-area"]');
     const nextBtn = root.querySelector('[data-action="next-area"]');
     const promptEl = root.querySelector('[data-region="interact-prompt"]');
+    const overlayEl = root.querySelector('[data-region="game-overlay"]');
     const progressWrap = root.querySelector('[data-region="progress-wrap"]');
     const progressTrack = root.querySelector('[data-region="progress-track"]');
     const progressBar = root.querySelector('[data-region="progress-bar"]');
@@ -308,6 +391,8 @@ export const init = (rootId) => {
         {key: 'activitylocked', component: 'format_rpg'},
         {key: 'sectionlocked', component: 'format_rpg'},
         {key: 'nosectionactivities', component: 'format_rpg'},
+        {key: 'choicesaved', component: 'format_rpg'},
+        {key: 'choiceselectone', component: 'format_rpg'},
     ];
 
     Promise.all([
@@ -321,6 +406,8 @@ export const init = (rootId) => {
             activitylocked: localized[2],
             sectionlocked: localized[3],
             nosectionactivities: localized[4],
+            choicesaved: localized[5],
+            choiceselectone: localized[6],
         };
 
         const sheets = {
@@ -330,6 +417,8 @@ export const init = (rootId) => {
 
         let pendingTabSync = false;
         let syncInFlight = false;
+        let overlayOpen = false;
+        let game;
 
         const updateProgressHud = (progress) => {
             if (!progress || !progress.enabled) {
@@ -363,8 +452,6 @@ export const init = (rootId) => {
                 nextBtn.disabled = index >= mapData.sections.length - 1;
             }
         };
-
-        let game;
 
         const refreshCourseState = () => {
             if (syncInFlight) {
@@ -400,6 +487,88 @@ export const init = (rootId) => {
             });
         };
 
+        const closeOverlay = () => {
+            if (!overlayEl || !overlayOpen) {
+                return;
+            }
+            overlayOpen = false;
+            overlayEl.classList.add('d-none');
+            overlayEl.classList.remove('is-centered');
+            overlayEl.innerHTML = '';
+            if (game) {
+                game.setPaused(false);
+            }
+            canvas.focus();
+            refreshCourseState();
+        };
+
+        const findEntitySprite = (activityId) => {
+            if (!game || !game.map || !game.map.entities) {
+                return null;
+            }
+            const ent = game.map.entities.find((e) => Number(e.activity.id) === Number(activityId));
+            return ent ? ent.sprite : null;
+        };
+
+        const openInGameOverlay = async(activity) => {
+            if (!overlayEl) {
+                return;
+            }
+            const customSprite = findEntitySprite(activity.id);
+            overlayOpen = true;
+            game.setPaused(true);
+
+            try {
+                if (activity.modname === 'choice') {
+                    const choiceData = await Promise.resolve(Ajax.call([{
+                        methodname: 'format_rpg_get_choice',
+                        args: {cmid: Number(activity.id)},
+                    }])[0]);
+                    await renderChoiceOverlay(overlayEl, sheets, activity, customSprite, choiceData, strings, closeOverlay);
+                    return;
+                }
+
+                if (activity.modname === 'page') {
+                    const pageData = await Promise.resolve(Ajax.call([{
+                        methodname: 'format_rpg_get_page_content',
+                        args: {cmid: Number(activity.id)},
+                    }])[0]);
+                    const html = await Templates.render('format_rpg/page_overlay', {
+                        title: pageData.title || activity.name,
+                        contenthtml: pageData.contenthtml,
+                        url: pageData.url || activity.url,
+                    });
+                    overlayEl.innerHTML = html;
+                    overlayEl.classList.add('is-centered');
+                    overlayEl.classList.remove('d-none');
+                    drawNpcPortrait(overlayEl, sheets, activity, customSprite);
+
+                    const closeBtn = overlayEl.querySelector('[data-action="close-overlay"]');
+                    if (closeBtn) {
+                        closeBtn.addEventListener('click', closeOverlay);
+                    }
+                }
+            } catch (err) {
+                closeOverlay();
+                Notification.exception(err);
+            }
+        };
+
+        // Close in-game overlay with Escape or clicking the dimmed backdrop.
+        window.addEventListener('keydown', (e) => {
+            if (e.key === 'Escape' && overlayOpen) {
+                e.preventDefault();
+                closeOverlay();
+            }
+        });
+        if (overlayEl) {
+            overlayEl.addEventListener('click', (e) => {
+                if (e.target === overlayEl && overlayOpen) {
+                    closeOverlay();
+                }
+            });
+        }
+
         const armNewTabSync = () => {
             pendingTabSync = true;
         };
@@ -425,6 +594,14 @@ export const init = (rootId) => {
             onSectionChange: updateHud,
             onInteract: (activity) => {
                 const openMode = mapData.activityopenmode || 'modal';
+                const isInGameNative = (activity.modname === 'choice' || activity.modname === 'page');
+
+                // Open native RPG modules directly inside the live map stage!
+                if (openMode === 'modal' && activity.available && isInGameNative && overlayEl) {
+                    openInGameOverlay(activity).catch(Notification.exception);
+                    return;
+                }
+
                 openActivityModal(
                     activity,
                     strings,
@@ -449,14 +626,21 @@ export const init = (rootId) => {
 
         if (areaSelect) {
             areaSelect.addEventListener('change', (e) => {
+                closeOverlay();
                 game.goToSectionNumber(e.target.value);
             });
         }
         if (prevBtn) {
-            prevBtn.addEventListener('click', () => game.goToPrevious());
+            prevBtn.addEventListener('click', () => {
+                closeOverlay();
+                game.goToPrevious();
+            });
         }
         if (nextBtn) {
-            nextBtn.addEventListener('click', () => game.goToNext());
+            nextBtn.addEventListener('click', () => {
+                closeOverlay();
+                game.goToNext();
+            });
         }
         return undefined;
     }).catch(Notification.exception);
