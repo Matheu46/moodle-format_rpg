@@ -134,7 +134,11 @@ class course_map implements renderable, templatable {
                 }
 
                 $description = '';
-                if ($cm->showdescription && !empty($cm->content)) {
+                $contenthtml = '';
+                if ($cm->modname === 'label' && !empty($cm->content)) {
+                    $contenthtml = (string)$cm->get_formatted_content(['overflowdiv' => false]);
+                    $description = trim(strip_tags($contenthtml));
+                } else if ($cm->showdescription && !empty($cm->content)) {
                     $description = trim(strip_tags($cm->get_formatted_content(['overflowdiv' => false])));
                 }
 
@@ -152,6 +156,7 @@ class course_map implements renderable, templatable {
                     'modplural' => (string)$cm->modfullname,
                     'url' => ($available && $cm->url) ? $cm->url->out(false) : '',
                     'description' => $description,
+                    'contenthtml' => $contenthtml,
                     'available' => $available,
                     'availableinfo' => $availableinfo,
                     'istracked' => $istracked,

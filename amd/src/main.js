@@ -547,6 +547,22 @@ export const init = (rootId) => {
                     if (closeBtn) {
                         closeBtn.addEventListener('click', closeOverlay);
                     }
+                    return;
+                }
+
+                if (activity.modname === 'label') {
+                    const html = await Templates.render('format_rpg/label_overlay', {
+                        title: activity.name,
+                        contenthtml: activity.contenthtml || activity.description,
+                    });
+                    overlayEl.innerHTML = html;
+                    overlayEl.classList.remove('is-centered', 'd-none');
+                    drawNpcPortrait(overlayEl, sheets, activity, customSprite);
+
+                    const closeBtn = overlayEl.querySelector('[data-action="close-overlay"]');
+                    if (closeBtn) {
+                        closeBtn.addEventListener('click', closeOverlay);
+                    }
                 }
             } catch (err) {
                 closeOverlay();
@@ -594,7 +610,11 @@ export const init = (rootId) => {
             onSectionChange: updateHud,
             onInteract: (activity) => {
                 const openMode = mapData.activityopenmode || 'modal';
-                const isInGameNative = (activity.modname === 'choice' || activity.modname === 'page');
+                const isInGameNative = (
+                    activity.modname === 'choice' ||
+                    activity.modname === 'page' ||
+                    activity.modname === 'label'
+                );
 
                 // Open native RPG modules directly inside the live map stage!
                 if (openMode === 'modal' && activity.available && isInGameNative && overlayEl) {
