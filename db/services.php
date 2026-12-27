@@ -32,4 +32,17 @@ $functions = [
         'ajax' => true,
         'capabilities' => 'moodle/course:update',
     ],
+    'format_rpg_get_state' => [
+        'classname' => 'format_rpg\external\get_state',
+        'description' => 'Fetch updated RPG course map state including completion and availability.',
+        'type' => 'read',
+        'ajax' => true,
+    ],
+    'format_rpg_get_page_content' => [
+        'classname' => 'format_rpg\external\get_page_content',
+        'description' => 'Fetch formatted HTML content for a mod_page activity and record view completion.',
+        'type' => 'write',
+        'ajax' => true,
+        'capabilities' => 'mod/page:view',
+    ],
 ];

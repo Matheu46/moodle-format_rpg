@@ -59,12 +59,16 @@
         <div class="d-flex align-items-center gap-3 flex-wrap">
             {{#hasprogress}}
                 <div class="format-rpg-progress d-flex align-items-center gap-2"
+                     data-region="progress-wrap"
                      title="{{progresscompleted}} / {{progresstracked}}">
                     <div class="progress format-rpg-progressbar" role="progressbar"
+                         data-region="progress-track"
                          aria-valuenow="{{progresspercent}}" aria-valuemin="0" aria-valuemax="100">
-                        <div class="progress-bar bg-success" style="width: {{progresspercent}}%;"></div>
+                        <div class="progress-bar bg-success" data-region="progress-bar"
+                             style="width: {{progresspercent}}%;"></div>
                     </div>
-                    <small class="text-body-secondary fw-semibold">{{progresscompleted}}/{{progresstracked}}</small>
+                    <small class="text-body-secondary fw-semibold"
+                           data-region="progress-text">{{progresscompleted}}/{{progresstracked}}</small>
                 </div>
             {{/hasprogress}}
 

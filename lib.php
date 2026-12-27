@@ -52,6 +52,15 @@ class format_rpg extends core_courseformat\base {
     /** @var string Inherit biome from course settings. */
     public const BIOME_INHERIT = 'inherit';
 
+    /** @var string Open activities inside an in-game modal. */
+    public const OPEN_MODAL = 'modal';
+
+    /** @var string Open activities in a new browser tab. */
+    public const OPEN_NEWTAB = 'newtab';
+
+    /** @var string Open activities in the same page. */
+    public const OPEN_SAMEPAGE = 'samepage';
+
     /**
      * Returns true if this course format uses sections.
      *
@@ -239,6 +248,10 @@ class format_rpg extends core_courseformat\base {
                     'default' => self::BIOME_TOWN,
                     'type' => PARAM_ALPHA,
                 ],
+                'activityopenmode' => [
+                    'default' => self::OPEN_MODAL,
+                    'type' => PARAM_ALPHA,
+                ],
             ];
         }
 
@@ -284,6 +297,19 @@ class format_rpg extends core_courseformat\base {
                         ],
                     ],
                     'help' => 'defaultbiome',
+                    'help_component' => 'format_rpg',
+                ],
+                'activityopenmode' => [
+                    'label' => new lang_string('activityopenmode', 'format_rpg'),
+                    'element_type' => 'select',
+                    'element_attributes' => [
+                        [
+                            self::OPEN_MODAL => new lang_string('openmode_modal', 'format_rpg'),
+                            self::OPEN_NEWTAB => new lang_string('openmode_newtab', 'format_rpg'),
+                            self::OPEN_SAMEPAGE => new lang_string('openmode_samepage', 'format_rpg'),
+                        ],
+                    ],
+                    'help' => 'activityopenmode',
                     'help_component' => 'format_rpg',
                 ],
             ];

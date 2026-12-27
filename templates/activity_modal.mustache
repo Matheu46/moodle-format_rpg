@@ -17,7 +17,7 @@
 {{!
     @template format_rpg/activity_modal
 
-    Modal body displaying details and launch button for a course activity in RPG mode.
+    Modal body displaying details and launch actions for a course activity in RPG mode.
 
     Example context (json):
     {
@@ -30,7 +30,9 @@
         "islocked": false,
         "statuslabel": "Available",
         "statusbadge": "text-bg-primary",
-        "url": "https://example.com/mod/quiz/view.php?id=5"
+        "url": "https://example.com/mod/quiz/view.php?id=5",
+        "useinmodal": true,
+        "usenewtab": false
     }
 }}
 <div class="format-rpg-activity-modal">
@@ -52,10 +54,29 @@
 
     {{#available}}
         {{#url}}
-            <div class="d-grid">
-                <a href="{{url}}" class="btn btn-primary">
-                    {{#str}} openactivity, format_rpg {{/str}}
-                </a>
+            <div class="d-grid gap-2">
+                {{#useinmodal}}
+                    <button type="button" class="btn btn-primary" data-action="launch-in-modal">
+                        {{#str}} openactivity, format_rpg {{/str}}
+                    </button>
+                    <a href="{{url}}" target="_blank" rel="noopener noreferrer"
+                       class="btn btn-outline-secondary btn-sm" data-action="launch-new-tab">
+                        {{#str}} openinnewtab, format_rpg {{/str}} &#8599;
+                    </a>
+                {{/useinmodal}}
+
+                {{#usenewtab}}
+                    <a href="{{url}}" target="_blank" rel="noopener noreferrer"
+                       class="btn btn-primary" data-action="launch-new-tab">
+                        {{#str}} openactivity, format_rpg {{/str}} &#8599;
+                    </a>
+                {{/usenewtab}}
+
+                {{#usesamepage}}
+                    <a href="{{url}}" class="btn btn-primary">
+                        {{#str}} openactivity, format_rpg {{/str}}
+                    </a>
+                {{/usesamepage}}
             </div>
         {{/url}}
     {{/available}}

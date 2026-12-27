@@ -87,3 +87,20 @@
     overflow-y: auto;
 }
 
+.format-rpg-page-content {
+    max-height: 70vh;
+    overflow-y: auto;
+}
+
+.format-rpg-iframe {
+    height: 72vh;
+    min-height: 420px;
+    background-color: var(--bs-body-bg, #fff);
+    opacity: 0;
+    transition: opacity 0.15s ease-in;
+}
+
+.format-rpg-iframe.is-ready {
+    opacity: 1;
+}
+
