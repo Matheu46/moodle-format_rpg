@@ -58,4 +58,18 @@ $functions = [
         'ajax' => true,
         'capabilities' => 'mod/choice:choose',
     ],
+    'format_rpg_get_glossary' => [
+        'classname' => 'format_rpg\external\get_glossary',
+        'description' => 'Fetch a mod_glossary activity as an in-game RPG Grimoire.',
+        'type' => 'write',
+        'ajax' => true,
+        'capabilities' => 'mod/glossary:view',
+    ],
+    'format_rpg_add_glossary_entry' => [
+        'classname' => 'format_rpg\external\add_glossary_entry',
+        'description' => 'Add a new entry to a mod_glossary activity from the RPG Grimoire.',
+        'type' => 'write',
+        'ajax' => true,
+        'capabilities' => 'mod/glossary:write',
+    ],
 ];

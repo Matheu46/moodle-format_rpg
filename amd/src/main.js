@@ -213,6 +213,154 @@ const renderChoiceOverlay = async(overlay, sheets, activity, customSprite, choic
 };
 
 /**
+ * Render and wire the in-game RPG Grimoire overlay for a mod_glossary activity.
+ *
+ * @param {HTMLElement} overlay Overlay container inside .format-rpg-stage.
+ * @param {Object} sheets Loaded spritesheets.
+ * @param {Object} activity Activity payload.
+ * @param {Object|null} customSprite Optional sprite override.
+ * @param {Object} glossaryData Glossary payload from format_rpg_get_glossary / add_glossary_entry.
+ * @param {Object} strings Localized UI strings.
+ * @param {Function} closeOverlay Callback to close overlay and sync course state.
+ * @param {number|null} selectedId Optional entry ID to select initially.
+ * @returns {Promise<void>}
+ */
+const renderGlossaryOverlay = async(
+    overlay, sheets, activity, customSprite, glossaryData, strings, closeOverlay, selectedId = null
+) => {
+    const entries = glossaryData.entries || [];
+    const html = await Templates.render('format_rpg/glossary_overlay', {
+        ...glossaryData,
+        hasentries: entries.length > 0,
+    });
+    overlay.innerHTML = html;
+    overlay.classList.add('is-centered');
+    overlay.classList.remove('d-none');
+
+    drawNpcPortrait(overlay, sheets, activity, customSprite);
+
+    const closeBtn = overlay.querySelector('[data-action="close-overlay"]');
+    if (closeBtn) {
+        closeBtn.addEventListener('click', closeOverlay);
+    }
+
+    const listEl = overlay.querySelector('[data-region="glossary-list"]');
+    const readerEl = overlay.querySelector('[data-region="glossary-reader"]');
+    const formEl = overlay.querySelector('[data-region="glossary-form"]');
+    const searchInput = overlay.querySelector('[data-action="glossary-search"]');
+    const openFormBtn = overlay.querySelector('[data-action="glossary-open-form"]');
+    const cancelFormBtn = overlay.querySelector('[data-action="glossary-cancel-form"]');
+
+    const showEntry = (entryId) => {
+        const entry = entries.find((item) => Number(item.id) === Number(entryId));
+        if (!entry || !readerEl) {
+            return;
+        }
+        if (formEl) {
+            formEl.classList.add('d-none');
+        }
+        readerEl.classList.remove('d-none');
+
+        readerEl.innerHTML = '';
+        const heading = document.createElement('h4');
+        heading.className = 'h5 fw-bold mb-1';
+        heading.textContent = entry.concept;
+
+        const meta = document.createElement('div');
+        meta.className = 'format-rpg-grimoire-meta';
+        meta.textContent = `${entry.author} · ${entry.timemodified}`;
+
+        const defWrap = document.createElement('div');
+        defWrap.innerHTML = entry.definitionhtml;
+
+        readerEl.appendChild(heading);
+        readerEl.appendChild(meta);
+        readerEl.appendChild(defWrap);
+
+        if (listEl) {
+            listEl.querySelectorAll('.format-rpg-grimoire-item').forEach((btn) => {
+                btn.classList.toggle('is-active', Number(btn.dataset.entryId) === Number(entry.id));
+            });
+        }
+    };
+
+    if (listEl) {
+        listEl.querySelectorAll('.format-rpg-grimoire-item').forEach((btn) => {
+            btn.addEventListener('click', () => showEntry(btn.dataset.entryId));
+        });
+    }
+
+    if (entries.length > 0) {
+        const initial = selectedId && entries.some((e) => Number(e.id) === Number(selectedId))
+            ? selectedId
+            : entries[0].id;
+        showEntry(initial);
+    }
+
+    if (searchInput && listEl) {
+        searchInput.addEventListener('input', () => {
+            const q = searchInput.value.trim().toLowerCase();
+            listEl.querySelectorAll('.format-rpg-grimoire-item').forEach((btn) => {
+                const concept = (btn.dataset.concept || '').toLowerCase();
+                btn.classList.toggle('d-none', q !== '' && !concept.includes(q));
+            });
+        });
+    }
+
+    if (openFormBtn && formEl && readerEl) {
+        openFormBtn.addEventListener('click', () => {
+            readerEl.classList.add('d-none');
+            formEl.classList.remove('d-none');
+            const conceptInput = formEl.querySelector('input[name="concept"]');
+            if (conceptInput) {
+                conceptInput.focus();
+            }
+        });
+    }
+
+    if (cancelFormBtn && formEl && readerEl) {
+        cancelFormBtn.addEventListener('click', () => {
+            formEl.classList.add('d-none');
+            readerEl.classList.remove('d-none');
+        });
+    }
+
+    if (formEl) {
+        formEl.addEventListener('submit', (e) => {
+            e.preventDefault();
+            const concept = formEl.querySelector('input[name="concept"]').value.trim();
+            const definition = formEl.querySelector('textarea[name="definition"]').value.trim();
+            if (!concept || !definition) {
+                return;
+            }
+            const submitBtn = formEl.querySelector('[data-action="glossary-submit-form"]');
+            if (submitBtn) {
+                submitBtn.disabled = true;
+            }
+
+            Promise.resolve(Ajax.call([{
+                methodname: 'format_rpg_add_glossary_entry',
+                args: {
+                    cmid: Number(glossaryData.cmid),
+                    concept,
+                    definition,
+                },
+            }])[0]).then((updated) => {
+                addToast(strings.glossarysaved, {type: 'success'});
+                return renderGlossaryOverlay(
+                    overlay, sheets, activity, customSprite, updated, strings, closeOverlay, updated.newentryid
+                );
+            }).catch((err) => {
+                if (submitBtn) {
+                    submitBtn.disabled = false;
+                }
+                Notification.exception(err);
+            });
+        });
+    }
+};
+
+/**
  * Open an in-game iframe viewer modal for complex Moodle modules.
  *
  * @param {Object} activity Activity payload from Moodle.
@@ -393,6 +541,7 @@ export const init = (rootId) => {
         {key: 'nosectionactivities', component: 'format_rpg'},
         {key: 'choicesaved', component: 'format_rpg'},
         {key: 'choiceselectone', component: 'format_rpg'},
+        {key: 'glossarysaved', component: 'format_rpg'},
     ];
 
     Promise.all([
@@ -408,6 +557,7 @@ export const init = (rootId) => {
             nosectionactivities: localized[4],
             choicesaved: localized[5],
             choiceselectone: localized[6],
+            glossarysaved: localized[7],
         };
 
         const sheets = {
@@ -563,6 +713,17 @@ export const init = (rootId) => {
                     if (closeBtn) {
                         closeBtn.addEventListener('click', closeOverlay);
                     }
+                    return;
+                }
+
+                if (activity.modname === 'glossary') {
+                    const glossaryData = await Promise.resolve(Ajax.call([{
+                        methodname: 'format_rpg_get_glossary',
+                        args: {cmid: Number(activity.id)},
+                    }])[0]);
+                    await renderGlossaryOverlay(
+                        overlayEl, sheets, activity, customSprite, glossaryData, strings, closeOverlay
+                    );
                 }
             } catch (err) {
                 closeOverlay();
@@ -613,7 +774,8 @@ export const init = (rootId) => {
                 const isInGameNative = (
                     activity.modname === 'choice' ||
                     activity.modname === 'page' ||
-                    activity.modname === 'label'
+                    activity.modname === 'label' ||
+                    activity.modname === 'glossary'
                 );
 
                 // Open native RPG modules directly inside the live map stage!
