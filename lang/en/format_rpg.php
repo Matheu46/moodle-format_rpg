@@ -122,5 +122,6 @@ $string['togglesolid'] = 'Collisions';
 $string['tool_erase'] = 'Erase';
 $string['tool_fill'] = 'Fill';
 $string['tool_paint'] = 'Brush';
+$string['urlvisit'] = 'Open external link';
 $string['viewmode_list'] = 'Standard list';
 $string['viewmode_rpg'] = 'RPG interactive map';

@@ -25,7 +25,7 @@
 defined('MOODLE_INTERNAL') || die();
 
 $plugin->component = 'format_rpg';
-$plugin->version = 2026122801;
+$plugin->version = 2026122802;
 $plugin->requires = 2025041400;
 $plugin->maturity = MATURITY_BETA;
-$plugin->release = '0.3.3';
+$plugin->release = '0.3.4';

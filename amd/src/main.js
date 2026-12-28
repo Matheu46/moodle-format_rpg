@@ -880,6 +880,29 @@ export const init = (rootId) => {
                     await renderForumOverlay(
                         overlayEl, sheets, activity, customSprite, forumData, strings, closeOverlay
                     );
+                    return;
+                }
+
+                if (activity.modname === 'url') {
+                    const urlData = await Promise.resolve(Ajax.call([{
+                        methodname: 'format_rpg_get_url',
+                        args: {cmid: Number(activity.id)},
+                    }])[0]);
+                    const html = await Templates.render('format_rpg/url_overlay', urlData);
+                    overlayEl.innerHTML = html;
+                    overlayEl.classList.remove('is-centered', 'd-none');
+                    drawNpcPortrait(overlayEl, sheets, activity, customSprite);
+
+                    const closeBtn = overlayEl.querySelector('[data-action="close-overlay"]');
+                    if (closeBtn) {
+                        closeBtn.addEventListener('click', closeOverlay);
+                    }
+                    const visitLink = overlayEl.querySelector('[data-action="visit-external-url"]');
+                    if (visitLink) {
+                        visitLink.addEventListener('click', () => {
+                            armNewTabSync();
+                        });
+                    }
                 }
             } catch (err) {
                 closeOverlay();
@@ -932,7 +955,8 @@ export const init = (rootId) => {
                     activity.modname === 'page' ||
                     activity.modname === 'label' ||
                     activity.modname === 'glossary' ||
-                    activity.modname === 'forum'
+                    activity.modname === 'forum' ||
+                    activity.modname === 'url'
                 );
 
                 // Open native RPG modules directly inside the live map stage!

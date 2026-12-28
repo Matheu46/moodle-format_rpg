@@ -93,4 +93,11 @@ $functions = [
         'ajax' => true,
         'capabilities' => 'mod/forum:replypost',
     ],
+    'format_rpg_get_url' => [
+        'classname' => 'format_rpg\external\get_url',
+        'description' => 'Fetch a mod_url resource for in-game RPG rendering and record view completion.',
+        'type' => 'write',
+        'ajax' => true,
+        'capabilities' => 'mod/url:view',
+    ],
 ];
