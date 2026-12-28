@@ -704,14 +704,14 @@ export const init = (rootId) => {
             resetBtn.disabled = true;
         }
 
-        Ajax.call([{
+        Promise.resolve(Ajax.call([{
             methodname: 'format_rpg_save_map',
             args: {
                 courseid: courseId,
                 sectionid: section.id,
                 mapjson: payload,
             },
-        }])[0].then(() => {
+        }])[0]).then(() => {
             section.custommap = reset ? null : JSON.parse(payload);
             if (reset) {
                 loadEditorSection(state.sectionIndex);

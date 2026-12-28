@@ -1,0 +1,138 @@
+{{!
+    This file is part of Moodle - http://moodle.org/
+
+    Moodle is free software: you can redistribute it and/or modify
+    it under the terms of the GNU General Public License as published by
+    the Free Software Foundation, either version 3 of the License, or
+    (at your option) any later version.
+
+    Moodle is distributed in the hope that it will be useful,
+    but WITHOUT ANY WARRANTY; without even the implied warranty of
+    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+    GNU General Public License for more details.
+
+    You should have received a copy of the GNU General Public License
+    along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
+}}
+{{!
+    @template format_rpg/glossary_overlay
+
+    In-game RPG Grimoire / Bestiary overlay for mod_glossary activities.
+
+    Example context (json):
+    {
+        "cmid": 15,
+        "title": "Grimoire of Terms",
+        "introhtml": "<p>Explore or add terms.</p>",
+        "url": "https://example.com/mod/glossary/view.php?id=15",
+        "canwrite": true,
+        "hasentries": true,
+        "entries": [
+            {
+                "id": 1,
+                "concept": "Moodle",
+                "definitionhtml": "<p>An open-source LMS.</p>",
+                "author": "Admin User",
+                "approved": true,
+                "timemodified": "28/12/26, 09:00"
+            }
+        ]
+    }
+}}
+<div class="format-rpg-grimoire" data-region="rpg-glossary-root">
+    <div class="format-rpg-parchment-header">
+        <div class="d-flex align-items-center gap-2 min-w-0">
+            <canvas class="format-rpg-portrait-sm flex-shrink-0" width="32" height="32" data-region="npc-portrait"></canvas>
+            <h3 class="h6 mb-0 fw-bold text-truncate">{{title}}</h3>
+        </div>
+        <div class="d-flex align-items-center gap-1 flex-shrink-0">
+            {{#canwrite}}
+                <button type="button" class="format-rpg-grimoire-add-btn" data-action="glossary-open-form">
+                    + {{#str}} glossaryadd, format_rpg {{/str}}
+                </button>
+            {{/canwrite}}
+            <a href="{{url}}" target="_blank" rel="noopener noreferrer"
+               class="format-rpg-parchment-btn" title="{{#str}} openinnewtab, format_rpg {{/str}}"
+               aria-label="{{#str}} openinnewtab, format_rpg {{/str}}">&#8599;</a>
+            <button type="button" class="format-rpg-parchment-btn" data-action="close-overlay"
+                    title="ESC" aria-label="Close">&times;</button>
+        </div>
+    </div>
+
+    <div class="format-rpg-grimoire-body">
+        {{! Left page: Search & concept index }}
+        <div class="format-rpg-grimoire-index">
+            <div class="p-2 format-rpg-grimoire-searchwrap">
+                <input type="search"
+                       class="form-control form-control-sm format-rpg-grimoire-search"
+                       placeholder="{{#str}} glossarysearch, format_rpg {{/str}}"
+                       aria-label="{{#str}} glossarysearch, format_rpg {{/str}}"
+                       data-action="glossary-search">
+            </div>
+
+            <div class="format-rpg-grimoire-list" data-region="glossary-list">
+                {{#entries}}
+                    <button type="button"
+                            class="format-rpg-grimoire-item"
+                            data-entry-id="{{id}}"
+                            data-concept="{{concept}}">
+                        <span class="text-truncate">{{concept}}</span>
+                        {{^approved}}
+                            <span class="badge text-bg-warning ms-1">{{#str}} glossarypending, format_rpg {{/str}}</span>
+                        {{/approved}}
+                    </button>
+                {{/entries}}
+                {{^hasentries}}
+                    <div class="p-3 small text-muted text-center">
+                        {{#str}} glossaryempty, format_rpg {{/str}}
+                    </div>
+                {{/hasentries}}
+            </div>
+        </div>
+
+        {{! Right page: Entry detail or Add Entry form }}
+        <div class="format-rpg-grimoire-detail">
+            <div data-region="glossary-reader">
+                {{#hasentries}}
+                    <div class="small text-muted">{{#str}} glossaryselecthint, format_rpg {{/str}}</div>
+                {{/hasentries}}
+                {{^hasentries}}
+                    {{#introhtml}}
+                        <div class="mb-2">{{{introhtml}}}</div>
+                    {{/introhtml}}
+                    <p class="small text-muted mb-0">{{#str}} glossaryempty, format_rpg {{/str}}</p>
+                {{/hasentries}}
+            </div>
+
+            {{#canwrite}}
+                <form class="d-none" data-region="glossary-form">
+                    <h4 class="h6 fw-bold mb-2">{{#str}} glossarynewtitle, format_rpg {{/str}}</h4>
+                    <div class="mb-2">
+                        <label class="form-label small fw-semibold mb-1" for="rpg-gloss-concept">
+                            {{#str}} glossaryconcept, format_rpg {{/str}}
+                        </label>
+                        <input id="rpg-gloss-concept" type="text" name="concept"
+                               class="form-control form-control-sm" required maxlength="255">
+                    </div>
+                    <div class="mb-2">
+                        <label class="form-label small fw-semibold mb-1" for="rpg-gloss-def">
+                            {{#str}} glossarydefinition, format_rpg {{/str}}
+                        </label>
+                        <textarea id="rpg-gloss-def" name="definition" rows="4"
+                                  class="form-control form-control-sm" required></textarea>
+                    </div>
+                    <div class="d-flex justify-content-end gap-2">
+                        <button type="button" class="btn btn-outline-secondary btn-sm"
+                                data-action="glossary-cancel-form">
+                            {{#str}} glossarycancel, format_rpg {{/str}}
+                        </button>
+                        <button type="submit" class="btn btn-primary btn-sm"
+                                data-action="glossary-submit-form">
+                            {{#str}} glossarysave, format_rpg {{/str}}
+                        </button>
+                    </div>
+                </form>
+            {{/canwrite}}
+        </div>
+    </div>
+</div>

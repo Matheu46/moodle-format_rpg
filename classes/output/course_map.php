@@ -49,15 +49,23 @@ class course_map implements renderable, templatable {
     }
 
     /**
-     * Export data for the course_map template.
+     * Build the full serializable payload for the RPG course map.
+     *
+     * Shared by template rendering and the format_rpg_get_state Web Service.
      *
      * @param renderer_base $output Renderer instance.
-     * @return stdClass
+     * @return array
      */
-    public function export_for_template(renderer_base $output): stdClass {
+    public function build_payload(renderer_base $output): array {
         global $DB, $USER;
 
         $course = $this->format->get_course();
+        $courseoptions = $this->format->get_format_options();
+        $openmode = $courseoptions['activityopenmode'] ?? format_rpg::OPEN_MODAL;
+        if (!in_array($openmode, [format_rpg::OPEN_MODAL, format_rpg::OPEN_NEWTAB, format_rpg::OPEN_SAMEPAGE], true)) {
+            $openmode = format_rpg::OPEN_MODAL;
+        }
+
         $modinfo = get_fast_modinfo($course);
         $completion = new completion_info($course);
         $completionenabled = $completion->is_enabled();
@@ -126,7 +134,11 @@ class course_map implements renderable, templatable {
                 }
 
                 $description = '';
-                if ($cm->showdescription && !empty($cm->content)) {
+                $contenthtml = '';
+                if ($cm->modname === 'label' && !empty($cm->content)) {
+                    $contenthtml = (string)$cm->get_formatted_content(['overflowdiv' => false]);
+                    $description = trim(strip_tags($contenthtml));
+                } else if ($cm->showdescription && !empty($cm->content)) {
                     $description = trim(strip_tags($cm->get_formatted_content(['overflowdiv' => false])));
                 }
 
@@ -144,6 +156,7 @@ class course_map implements renderable, templatable {
                     'modplural' => (string)$cm->modfullname,
                     'url' => ($available && $cm->url) ? $cm->url->out(false) : '',
                     'description' => $description,
+                    'contenthtml' => $contenthtml,
                     'available' => $available,
                     'availableinfo' => $availableinfo,
                     'istracked' => $istracked,
@@ -187,6 +200,7 @@ class course_map implements renderable, templatable {
         $payload = [
             'courseid' => (int)$course->id,
             'coursename' => format_string($course->fullname, true, ['context' => $coursecontext]),
+            'activityopenmode' => $openmode,
             'assets' => [
                 'town' => $output->image_url('assets/tiny_town', 'format_rpg')->out(false),
                 'dungeon' => $output->image_url('assets/tiny_dungeon', 'format_rpg')->out(false),
@@ -200,13 +214,25 @@ class course_map implements renderable, templatable {
             'sections' => $sectionsdata,
         ];
 
+        return $payload;
+    }
+
+    /**
+     * Export data for the course_map template.
+     *
+     * @param renderer_base $output Renderer instance.
+     * @return stdClass
+     */
+    public function export_for_template(renderer_base $output): stdClass {
+        $payload = $this->build_payload($output);
+
         $data = new stdClass();
-        $data->hassections = !empty($sectionsdata);
-        $data->sections = $sectionsdata;
-        $data->hasprogress = ($completionenabled && $totaltracked > 0);
-        $data->progresscompleted = $totalcompleted;
-        $data->progresstracked = $totaltracked;
-        $data->progresspercent = $progresspercent;
+        $data->hassections = !empty($payload['sections']);
+        $data->sections = $payload['sections'];
+        $data->hasprogress = ($payload['progress']['enabled'] && $payload['progress']['tracked'] > 0);
+        $data->progresscompleted = $payload['progress']['completed'];
+        $data->progresstracked = $payload['progress']['tracked'];
+        $data->progresspercent = $payload['progress']['percent'];
         $data->mapdatajson = json_encode($payload, JSON_UNESCAPED_UNICODE);
 
         return $data;

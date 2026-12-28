@@ -138,6 +138,7 @@ export const getActivitySprite = (modname, status) => {
         case 'workshop':
         case 'glossary':
         case 'data':
+        case 'choice':
             return TILES.NPC_MERCHANT;
         default:
             return TILES.NPC_WARRIOR;

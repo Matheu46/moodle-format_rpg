@@ -64,6 +64,7 @@ export default class RpgGame {
         this.lastPrompt = null;
         this.portalCooldownUntil = 0;
         this.transitionAlpha = 0;
+        this.paused = false;
         this.lastFrameTime = 0;
         this.rafId = null;
 
@@ -108,6 +109,35 @@ export default class RpgGame {
     }
 
     /**
+     * Refresh course sections data in place (e.g. after completing an activity)
+     * without resetting the player's position or causing a transition fade.
+     *
+     * @param {Array} newSections Updated sections array from Moodle.
+     */
+    refreshSections(newSections) {
+        if (!Array.isArray(newSections) || newSections.length === 0) {
+            return;
+        }
+        const currentNum = this.map ? this.map.section.num : null;
+        this.sections = newSections;
+
+        let idx = currentNum !== null
+            ? this.sections.findIndex((s) => Number(s.num) === Number(currentNum))
+            : 0;
+        if (idx < 0) {
+            idx = 0;
+        }
+
+        this.map = buildSectionMap(this.sections, idx);
+        this.hoveredEntity = null;
+        this.nearbyEntity = null;
+
+        if (this.onSectionChange) {
+            this.onSectionChange(idx, this.map.section);
+        }
+    }
+
+    /**
      * Navigate to a section by its Moodle section number.
      *
      * @param {number} sectionNum Moodle section number.
@@ -138,10 +168,28 @@ export default class RpgGame {
     }
 
     /**
+     * Pause or resume player input and movement updates (e.g. while a modal is open).
+     *
+     * @param {boolean} paused True to freeze input and movement.
+     */
+    setPaused(paused) {
+        this.paused = Boolean(paused);
+        if (this.paused) {
+            this.keys.clear();
+            this.targetTile = null;
+            this.pendingInteract = null;
+            this.player.moving = false;
+        }
+    }
+
+    /**
      * Bind keyboard and pointer listeners.
      */
     bindEvents() {
         this.handleKeyDown = (e) => {
+            if (this.paused) {
+                return;
+            }
             const key = e.key.toLowerCase();
             if (['arrowup', 'arrowdown', 'arrowleft', 'arrowright', ' '].includes(key) &&
                     document.activeElement === this.canvas) {
@@ -169,6 +217,9 @@ export default class RpgGame {
         };
 
         this.handlePointerDown = (e) => {
+            if (this.paused) {
+                return;
+            }
             this.canvas.focus();
             const tile = this.getTileFromPointer(e);
             if (!this.map.section.available) {
@@ -314,6 +365,10 @@ export default class RpgGame {
     update(dt, now) {
         if (this.transitionAlpha > 0) {
             this.transitionAlpha = Math.max(0, this.transitionAlpha - (dt * 4.5));
+        }
+
+        if (this.paused) {
+            return;
         }
 
         if (!this.map.section.available) {
