@@ -72,4 +72,25 @@ $functions = [
         'ajax' => true,
         'capabilities' => 'mod/glossary:write',
     ],
+    'format_rpg_get_forum' => [
+        'classname' => 'format_rpg\external\get_forum',
+        'description' => 'Fetch a mod_forum activity as an in-game RPG Tavern Notice Board.',
+        'type' => 'write',
+        'ajax' => true,
+        'capabilities' => 'mod/forum:viewdiscussion',
+    ],
+    'format_rpg_add_forum_discussion' => [
+        'classname' => 'format_rpg\external\add_forum_discussion',
+        'description' => 'Create a new discussion in a mod_forum activity from the RPG Tavern Board.',
+        'type' => 'write',
+        'ajax' => true,
+        'capabilities' => 'mod/forum:startdiscussion',
+    ],
+    'format_rpg_add_forum_reply' => [
+        'classname' => 'format_rpg\external\add_forum_reply',
+        'description' => 'Post a reply to a mod_forum discussion from the RPG Tavern Board.',
+        'type' => 'write',
+        'ajax' => true,
+        'capabilities' => 'mod/forum:replypost',
+    ],
 ];

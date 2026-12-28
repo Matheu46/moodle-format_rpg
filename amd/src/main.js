@@ -361,6 +361,147 @@ const renderGlossaryOverlay = async(
 };
 
 /**
+ * Render and wire the in-game RPG Tavern Notice Board overlay for a mod_forum activity.
+ *
+ * @param {HTMLElement} overlay Overlay container inside .format-rpg-stage.
+ * @param {Object} sheets Loaded spritesheets.
+ * @param {Object} activity Activity payload.
+ * @param {Object|null} customSprite Optional sprite override.
+ * @param {Object} forumData Forum payload from format_rpg_get_forum / add_forum_*.
+ * @param {Object} strings Localized UI strings.
+ * @param {Function} closeOverlay Callback to close overlay and sync course state.
+ * @returns {Promise<void>}
+ */
+const renderForumOverlay = async(overlay, sheets, activity, customSprite, forumData, strings, closeOverlay) => {
+    const discussions = (forumData.discussions || []).map((d) => ({
+        ...d,
+        isactive: Number(d.id) === Number(forumData.activediscussionid),
+    }));
+
+    const html = await Templates.render('format_rpg/forum_overlay', {
+        ...forumData,
+        discussions,
+        hasdiscussions: discussions.length > 0,
+    });
+    overlay.innerHTML = html;
+    overlay.classList.add('is-centered');
+    overlay.classList.remove('d-none');
+
+    drawNpcPortrait(overlay, sheets, activity, customSprite);
+
+    const closeBtn = overlay.querySelector('[data-action="close-overlay"]');
+    if (closeBtn) {
+        closeBtn.addEventListener('click', closeOverlay);
+    }
+
+    const listEl = overlay.querySelector('[data-region="forum-discussion-list"]');
+    const threadView = overlay.querySelector('[data-region="forum-thread-view"]');
+    const newForm = overlay.querySelector('[data-region="forum-new-form"]');
+    const replyForm = overlay.querySelector('[data-region="forum-reply-form"]');
+    const openNewBtn = overlay.querySelector('[data-action="forum-open-new"]');
+    const cancelNewBtn = overlay.querySelector('[data-action="forum-cancel-new"]');
+
+    // Switch discussion topic.
+    if (listEl) {
+        listEl.querySelectorAll('[data-discussion-id]').forEach((btn) => {
+            btn.addEventListener('click', () => {
+                const discId = Number(btn.dataset.discussionId);
+                Promise.resolve(Ajax.call([{
+                    methodname: 'format_rpg_get_forum',
+                    args: {
+                        cmid: Number(forumData.cmid),
+                        discussionid: discId,
+                    },
+                }])[0]).then((updated) => renderForumOverlay(
+                    overlay, sheets, activity, customSprite, updated, strings, closeOverlay
+                )).catch(Notification.exception);
+            });
+        });
+    }
+
+    // Open / cancel new discussion form.
+    if (openNewBtn && newForm && threadView) {
+        openNewBtn.addEventListener('click', () => {
+            threadView.classList.add('d-none');
+            newForm.classList.remove('d-none');
+            const subj = newForm.querySelector('input[name="subject"]');
+            if (subj) {
+                subj.focus();
+            }
+        });
+    }
+    if (cancelNewBtn && newForm && threadView) {
+        cancelNewBtn.addEventListener('click', () => {
+            newForm.classList.add('d-none');
+            threadView.classList.remove('d-none');
+        });
+    }
+
+    // Submit new discussion.
+    if (newForm) {
+        newForm.addEventListener('submit', (e) => {
+            e.preventDefault();
+            const subject = newForm.querySelector('input[name="subject"]').value.trim();
+            const message = newForm.querySelector('textarea[name="message"]').value.trim();
+            if (!subject || !message) {
+                return;
+            }
+            const submitBtn = newForm.querySelector('[data-action="forum-submit-new"]');
+            if (submitBtn) {
+                submitBtn.disabled = true;
+            }
+            Promise.resolve(Ajax.call([{
+                methodname: 'format_rpg_add_forum_discussion',
+                args: {
+                    cmid: Number(forumData.cmid),
+                    subject,
+                    message,
+                },
+            }])[0]).then((updated) => {
+                addToast(strings.forumpostcreated, {type: 'success'});
+                return renderForumOverlay(overlay, sheets, activity, customSprite, updated, strings, closeOverlay);
+            }).catch((err) => {
+                if (submitBtn) {
+                    submitBtn.disabled = false;
+                }
+                Notification.exception(err);
+            });
+        });
+    }
+
+    // Submit reply to active discussion.
+    if (replyForm && forumData.activediscussionid) {
+        replyForm.addEventListener('submit', (e) => {
+            e.preventDefault();
+            const message = replyForm.querySelector('textarea[name="message"]').value.trim();
+            if (!message) {
+                return;
+            }
+            const submitBtn = replyForm.querySelector('[data-action="forum-submit-reply"]');
+            if (submitBtn) {
+                submitBtn.disabled = true;
+            }
+            Promise.resolve(Ajax.call([{
+                methodname: 'format_rpg_add_forum_reply',
+                args: {
+                    cmid: Number(forumData.cmid),
+                    discussionid: Number(forumData.activediscussionid),
+                    message,
+                },
+            }])[0]).then((updated) => {
+                addToast(strings.forumreplysent, {type: 'success'});
+                return renderForumOverlay(overlay, sheets, activity, customSprite, updated, strings, closeOverlay);
+            }).catch((err) => {
+                if (submitBtn) {
+                    submitBtn.disabled = false;
+                }
+                Notification.exception(err);
+            });
+        });
+    }
+};
+
+/**
  * Open an in-game iframe viewer modal for complex Moodle modules.
  *
  * @param {Object} activity Activity payload from Moodle.
@@ -542,6 +683,8 @@ export const init = (rootId) => {
         {key: 'choicesaved', component: 'format_rpg'},
         {key: 'choiceselectone', component: 'format_rpg'},
         {key: 'glossarysaved', component: 'format_rpg'},
+        {key: 'forumpostcreated', component: 'format_rpg'},
+        {key: 'forumreplysent', component: 'format_rpg'},
     ];
 
     Promise.all([
@@ -558,6 +701,8 @@ export const init = (rootId) => {
             choicesaved: localized[5],
             choiceselectone: localized[6],
             glossarysaved: localized[7],
+            forumpostcreated: localized[8],
+            forumreplysent: localized[9],
         };
 
         const sheets = {
@@ -724,6 +869,17 @@ export const init = (rootId) => {
                     await renderGlossaryOverlay(
                         overlayEl, sheets, activity, customSprite, glossaryData, strings, closeOverlay
                     );
+                    return;
+                }
+
+                if (activity.modname === 'forum') {
+                    const forumData = await Promise.resolve(Ajax.call([{
+                        methodname: 'format_rpg_get_forum',
+                        args: {cmid: Number(activity.id), discussionid: 0},
+                    }])[0]);
+                    await renderForumOverlay(
+                        overlayEl, sheets, activity, customSprite, forumData, strings, closeOverlay
+                    );
                 }
             } catch (err) {
                 closeOverlay();
@@ -775,7 +931,8 @@ export const init = (rootId) => {
                     activity.modname === 'choice' ||
                     activity.modname === 'page' ||
                     activity.modname === 'label' ||
-                    activity.modname === 'glossary'
+                    activity.modname === 'glossary' ||
+                    activity.modname === 'forum'
                 );
 
                 // Open native RPG modules directly inside the live map stage!

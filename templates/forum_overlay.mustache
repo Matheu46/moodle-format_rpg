@@ -1,0 +1,171 @@
+{{!
+    This file is part of Moodle - http://moodle.org/
+
+    Moodle is free software: you can redistribute it and/or modify
+    it under the terms of the GNU General Public License as published by
+    the Free Software Foundation, either version 3 of the License, or
+    (at your option) any later version.
+
+    Moodle is distributed in the hope that it will be useful,
+    but WITHOUT ANY WARRANTY; without even the implied warranty of
+    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+    GNU General Public License for more details.
+
+    You should have received a copy of the GNU General Public License
+    along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
+}}
+{{!
+    @template format_rpg/forum_overlay
+
+    In-game RPG Tavern Notice Board overlay for mod_forum activities.
+
+    Example context (json):
+    {
+        "cmid": 12,
+        "title": "Tavern Introductions",
+        "introhtml": "<p>Say hello!</p>",
+        "url": "https://example.com/mod/forum/view.php?id=12",
+        "canadddiscussion": true,
+        "canreply": true,
+        "hasdiscussions": true,
+        "activediscussionid": 3,
+        "discussions": [
+            {
+                "id": 3,
+                "name": "Welcome adventurers",
+                "author": "Admin User",
+                "replies": 1,
+                "pinned": false,
+                "isactive": true,
+                "timemodified": "28/12/26, 10:00"
+            }
+        ],
+        "posts": [
+            {
+                "id": 5,
+                "isroot": true,
+                "subject": "Welcome adventurers",
+                "messagehtml": "<p>Introduce yourself below!</p>",
+                "author": "Admin User",
+                "created": "28/12/26, 10:00"
+            }
+        ]
+    }
+}}
+<div class="format-rpg-grimoire" data-region="rpg-forum-root">
+    <div class="format-rpg-parchment-header">
+        <div class="d-flex align-items-center gap-2 min-w-0">
+            <canvas class="format-rpg-portrait-sm flex-shrink-0" width="32" height="32" data-region="npc-portrait"></canvas>
+            <h3 class="h6 mb-0 fw-bold text-truncate">{{title}}</h3>
+        </div>
+        <div class="d-flex align-items-center gap-1 flex-shrink-0">
+            {{#canadddiscussion}}
+                <button type="button" class="format-rpg-grimoire-add-btn" data-action="forum-open-new">
+                    + {{#str}} forumaddtopic, format_rpg {{/str}}
+                </button>
+            {{/canadddiscussion}}
+            <a href="{{url}}" target="_blank" rel="noopener noreferrer"
+               class="format-rpg-parchment-btn" title="{{#str}} openinnewtab, format_rpg {{/str}}"
+               aria-label="{{#str}} openinnewtab, format_rpg {{/str}}">&#8599;</a>
+            <button type="button" class="format-rpg-parchment-btn" data-action="close-overlay"
+                    title="ESC" aria-label="Close">&times;</button>
+        </div>
+    </div>
+
+    <div class="format-rpg-grimoire-body">
+        {{! Left column: Discussion topics list }}
+        <div class="format-rpg-grimoire-index">
+            <div class="format-rpg-grimoire-list" data-region="forum-discussion-list">
+                {{#discussions}}
+                    <button type="button"
+                            class="format-rpg-grimoire-item format-rpg-forum-topic {{#isactive}}is-active{{/isactive}}"
+                            data-discussion-id="{{id}}">
+                        <div class="min-w-0 flex-grow-1">
+                            <div class="text-truncate">{{name}}</div>
+                            <div class="format-rpg-topic-meta text-truncate">{{author}}</div>
+                        </div>
+                        <span class="badge text-bg-secondary ms-1 flex-shrink-0">{{replies}}</span>
+                    </button>
+                {{/discussions}}
+                {{^hasdiscussions}}
+                    <div class="p-3 small text-muted text-center">
+                        {{#str}} forumempty, format_rpg {{/str}}
+                    </div>
+                {{/hasdiscussions}}
+            </div>
+        </div>
+
+        {{! Right column: Thread posts + reply form, or New Topic form }}
+        <div class="format-rpg-grimoire-detail d-flex flex-column">
+            <div class="flex-grow-1 d-flex flex-column min-h-0" data-region="forum-thread-view">
+                {{#hasdiscussions}}
+                    <div class="format-rpg-forum-posts flex-grow-1" data-region="forum-posts">
+                        {{#posts}}
+                            <article class="format-rpg-forum-post {{#isroot}}is-root{{/isroot}}">
+                                <div class="d-flex justify-content-between align-items-baseline gap-2 mb-1">
+                                    <strong class="small">{{author}}</strong>
+                                    <span class="format-rpg-post-date">{{created}}</span>
+                                </div>
+                                <div class="format-rpg-post-body">
+                                    {{{messagehtml}}}
+                                </div>
+                            </article>
+                        {{/posts}}
+                    </div>
+
+                    {{#canreply}}
+                        <form class="format-rpg-forum-replyform mt-2 pt-2" data-region="forum-reply-form">
+                            <div class="d-flex gap-2 align-items-end">
+                                <textarea name="message" rows="2"
+                                          class="form-control form-control-sm format-rpg-grimoire-search flex-grow-1"
+                                          placeholder="{{#str}} forumreplyplaceholder, format_rpg {{/str}}"
+                                          required></textarea>
+                                <button type="submit" class="btn btn-primary btn-sm flex-shrink-0"
+                                        data-action="forum-submit-reply">
+                                    {{#str}} forumpostreply, format_rpg {{/str}}
+                                </button>
+                            </div>
+                        </form>
+                    {{/canreply}}
+                {{/hasdiscussions}}
+
+                {{^hasdiscussions}}
+                    {{#introhtml}}
+                        <div class="mb-2">{{{introhtml}}}</div>
+                    {{/introhtml}}
+                    <p class="small text-muted mb-0">{{#str}} forumempty, format_rpg {{/str}}</p>
+                {{/hasdiscussions}}
+            </div>
+
+            {{#canadddiscussion}}
+                <form class="d-none" data-region="forum-new-form">
+                    <h4 class="h6 fw-bold mb-2">{{#str}} forumnewtopic, format_rpg {{/str}}</h4>
+                    <div class="mb-2">
+                        <label class="form-label small fw-semibold mb-1" for="rpg-forum-subject">
+                            {{#str}} forumsubject, format_rpg {{/str}}
+                        </label>
+                        <input id="rpg-forum-subject" type="text" name="subject"
+                               class="form-control form-control-sm" required maxlength="255">
+                    </div>
+                    <div class="mb-2">
+                        <label class="form-label small fw-semibold mb-1" for="rpg-forum-msg">
+                            {{#str}} forummessage, format_rpg {{/str}}
+                        </label>
+                        <textarea id="rpg-forum-msg" name="message" rows="4"
+                                  class="form-control form-control-sm" required></textarea>
+                    </div>
+                    <div class="d-flex justify-content-end gap-2">
+                        <button type="button" class="btn btn-outline-secondary btn-sm"
+                                data-action="forum-cancel-new">
+                            {{#str}} glossarycancel, format_rpg {{/str}}
+                        </button>
+                        <button type="submit" class="btn btn-primary btn-sm"
+                                data-action="forum-submit-new">
+                            {{#str}} forumaddtopic, format_rpg {{/str}}
+                        </button>
+                    </div>
+                </form>
+            {{/canadddiscussion}}
+        </div>
+    </div>
+</div>
