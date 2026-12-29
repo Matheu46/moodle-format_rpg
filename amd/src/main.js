@@ -502,6 +502,74 @@ const renderForumOverlay = async(overlay, sheets, activity, customSprite, forumD
 };
 
 /**
+ * Render and wire the in-game RPG Quest Scroll overlay for a mod_assign activity.
+ *
+ * @param {HTMLElement} overlay Overlay container inside .format-rpg-stage.
+ * @param {Object} sheets Loaded spritesheets.
+ * @param {Object} activity Activity payload.
+ * @param {Object|null} customSprite Optional sprite override.
+ * @param {Object} assignData Assignment payload from format_rpg_get_assign / submit_assign.
+ * @param {Object} strings Localized UI strings.
+ * @param {Function} closeOverlay Callback to close overlay and sync course state.
+ * @param {Function} openFullIframe Callback to switch to the full clean iframe modal.
+ * @returns {Promise<void>}
+ */
+const renderAssignOverlay = async(
+    overlay, sheets, activity, customSprite, assignData, strings, closeOverlay, openFullIframe
+) => {
+    const html = await Templates.render('format_rpg/assign_overlay', assignData);
+    overlay.innerHTML = html;
+    overlay.classList.add('is-centered');
+    overlay.classList.remove('d-none');
+
+    drawNpcPortrait(overlay, sheets, activity, customSprite);
+
+    const closeBtn = overlay.querySelector('[data-action="close-overlay"]');
+    if (closeBtn) {
+        closeBtn.addEventListener('click', closeOverlay);
+    }
+
+    const openFullBtn = overlay.querySelector('[data-action="assign-open-full"]');
+    if (openFullBtn) {
+        openFullBtn.addEventListener('click', () => {
+            openFullIframe();
+        });
+    }
+
+    const formEl = overlay.querySelector('[data-region="rpg-assign-form"]');
+    if (formEl) {
+        formEl.addEventListener('submit', (e) => {
+            e.preventDefault();
+            const text = formEl.querySelector('textarea[name="text"]').value.trim();
+            if (!text) {
+                return;
+            }
+            const submitBtn = formEl.querySelector('[data-action="assign-submit"]');
+            if (submitBtn) {
+                submitBtn.disabled = true;
+            }
+            Promise.resolve(Ajax.call([{
+                methodname: 'format_rpg_submit_assign',
+                args: {
+                    cmid: Number(assignData.cmid),
+                    text,
+                },
+            }])[0]).then((updated) => {
+                addToast(strings.assignsaved, {type: 'success'});
+                return renderAssignOverlay(
+                    overlay, sheets, activity, customSprite, updated, strings, closeOverlay, openFullIframe
+                );
+            }).catch((err) => {
+                if (submitBtn) {
+                    submitBtn.disabled = false;
+                }
+                Notification.exception(err);
+            });
+        });
+    }
+};
+
+/**
  * Open an in-game iframe viewer modal for complex Moodle modules.
  *
  * @param {Object} activity Activity payload from Moodle.
@@ -685,6 +753,7 @@ export const init = (rootId) => {
         {key: 'glossarysaved', component: 'format_rpg'},
         {key: 'forumpostcreated', component: 'format_rpg'},
         {key: 'forumreplysent', component: 'format_rpg'},
+        {key: 'assignsaved', component: 'format_rpg'},
     ];
 
     Promise.all([
@@ -703,6 +772,7 @@ export const init = (rootId) => {
             glossarysaved: localized[7],
             forumpostcreated: localized[8],
             forumreplysent: localized[9],
+            assignsaved: localized[10],
         };
 
         const sheets = {
@@ -903,6 +973,25 @@ export const init = (rootId) => {
                             armNewTabSync();
                         });
                     }
+                    return;
+                }
+
+                if (activity.modname === 'assign') {
+                    const assignData = await Promise.resolve(Ajax.call([{
+                        methodname: 'format_rpg_get_assign',
+                        args: {cmid: Number(activity.id)},
+                    }])[0]);
+                    const openFullIframe = () => {
+                        overlayOpen = false;
+                        overlayEl.classList.add('d-none');
+                        overlayEl.classList.remove('is-centered');
+                        overlayEl.innerHTML = '';
+                        openIframeViewerModal(activity, refreshCourseState, () => game.setPaused(false))
+                            .catch(Notification.exception);
+                    };
+                    await renderAssignOverlay(
+                        overlayEl, sheets, activity, customSprite, assignData, strings, closeOverlay, openFullIframe
+                    );
                 }
             } catch (err) {
                 closeOverlay();
@@ -956,7 +1045,8 @@ export const init = (rootId) => {
                     activity.modname === 'label' ||
                     activity.modname === 'glossary' ||
                     activity.modname === 'forum' ||
-                    activity.modname === 'url'
+                    activity.modname === 'url' ||
+                    activity.modname === 'assign'
                 );
 
                 // Open native RPG modules directly inside the live map stage!

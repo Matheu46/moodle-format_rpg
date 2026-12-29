@@ -100,4 +100,18 @@ $functions = [
         'ajax' => true,
         'capabilities' => 'mod/url:view',
     ],
+    'format_rpg_get_assign' => [
+        'classname' => 'format_rpg\external\get_assign',
+        'description' => 'Fetch a mod_assign activity as an in-game RPG Quest Scroll.',
+        'type' => 'write',
+        'ajax' => true,
+        'capabilities' => 'mod/assign:view',
+    ],
+    'format_rpg_submit_assign' => [
+        'classname' => 'format_rpg\external\submit_assign',
+        'description' => 'Submit an online text response to a mod_assign activity from the RPG Quest Scroll.',
+        'type' => 'write',
+        'ajax' => true,
+        'capabilities' => 'mod/assign:submit',
+    ],
 ];
